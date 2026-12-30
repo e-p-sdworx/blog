@@ -26,14 +26,26 @@ deployment.
 ## Provision and deploy to Azure
 
 The Bicep template in `infra/main.bicep` creates an Azure Storage account with
-static website hosting enabled. Deploy it to an existing resource group:
+static website hosting. To use a custom domain over HTTPS, it can also create an
+Azure Front Door Standard profile with a Microsoft-managed certificate.
+Deploy it to an existing resource group:
 
 ```sh
 az deployment group create \
   --resource-group <resource-group> \
   --template-file infra/main.bicep \
-  --parameters storageAccountName=<globally-unique-name>
+  --parameters storageAccountName=<globally-unique-name> \
+  --parameters customDomainName=www.example.com
 ```
+
+Use a custom subdomain, for example `www.example.com`. For a custom domain, use
+the deployment outputs to add the TXT record named
+`customDomainValidationDnsTxtRecordName` with value
+`customDomainValidationDnsTxtRecordValue` to your public DNS zone. Add a CNAME
+from the custom hostname to `frontDoorEndpointHostName`. Azure validates the
+domain and provisions its managed certificate after DNS propagates. The custom
+domain must be a hostname under a domain you control. DNS records are not
+created by this template.
 
 Build the site with `hugo --minify`, then upload the generated `public/` files
 to the storage account's `$web` container:
@@ -48,3 +60,6 @@ az storage blob upload-batch \
 
 The account used for upload needs the Azure `Storage Blob Data Contributor` role
 on the storage account.
+
+Set `baseURL` in `hugo.toml` to `https://www.example.com/` when using a custom
+domain.
