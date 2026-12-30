@@ -25,41 +25,39 @@ deployment.
 
 ## Provision and deploy to Azure
 
-The Bicep template in `infra/main.bicep` creates an Azure Storage account with
-static website hosting. To use a custom domain over HTTPS, it can also create an
-Azure Front Door Standard profile with a Microsoft-managed certificate.
+The Bicep template in `infra/main.bicep` creates an Azure Static Web App on the
+Free plan. Free supports custom domains with managed TLS certificates. Azure
+lets you switch between Free and Standard from the portal, so this site can be
+upgraded later without replacing its hosting resource. See Microsoft's
+[hosting plan documentation](https://learn.microsoft.com/en-us/azure/static-web-apps/plans).
 Deploy it to an existing resource group:
 
 ```sh
 az deployment group create \
   --resource-group <resource-group> \
   --template-file infra/main.bicep \
-  --parameters storageAccountName=<globally-unique-name> \
-  --parameters customDomainName=www.example.com
+  --parameters staticWebAppName=<globally-unique-name>
 ```
 
-Use a custom subdomain, for example `www.example.com`. For a custom domain, use
-the deployment outputs to add the TXT record named
-`customDomainValidationDnsTxtRecordName` with value
-`customDomainValidationDnsTxtRecordValue` to your public DNS zone. Add a CNAME
-from the custom hostname to `frontDoorEndpointHostName`. Azure validates the
-domain and provisions its managed certificate after DNS propagates. The custom
-domain must be a hostname under a domain you control. DNS records are not
-created by this template.
+To provision a custom domain, pass `--parameters customDomainName=www.example.com`.
+Add a public TXT record named `_dnsauth.www.example.com` with the deployment's
+`customDomainValidationToken` output as its value. After Azure validates the
+domain, point a CNAME from `www.example.com` to the `defaultHostname` output.
+Azure provisions and renews the TLS certificate. The template does not create
+DNS records.
 
-Build the site with `hugo --minify`, then upload the generated `public/` files
-to the storage account's `$web` container:
+Build the site and deploy its generated files with the Static Web Apps CLI:
 
 ```sh
-az storage blob upload-batch \
-  --account-name <storage-account-name> \
-  --destination '$web' \
-  --source public \
-  --auth-mode login
+hugo --minify
+export SWA_CLI_DEPLOYMENT_TOKEN="$(az staticwebapp secrets list \
+  --name <static-web-app-name> \
+  --resource-group <resource-group> \
+  --query properties.apiKey \
+  --output tsv)"
+swa deploy public --env production
 ```
 
-The account used for upload needs the Azure `Storage Blob Data Contributor` role
-on the storage account.
-
-Set `baseURL` in `hugo.toml` to `https://www.example.com/` when using a custom
-domain.
+Install the [Static Web Apps CLI](https://azure.github.io/static-web-apps-cli/)
+and sign in to Azure before deploying. Keep the deployment token secret. Set
+`baseURL` in `hugo.toml` to the custom domain URL when using one.
