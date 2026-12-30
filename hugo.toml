@@ -1,0 +1,7 @@
+baseURL = "https://example.org/"
+languageCode = "en-us"
+title = "A Small Blog"
+disableKinds = ["taxonomy", "term"]
+
+[markup.goldmark.renderer]
+unsafe = false
